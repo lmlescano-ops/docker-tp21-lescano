@@ -1,0 +1,139 @@
+name: apps
+
+services:
+  # ---------- Parte B: LinuxServer.io ----------
+  code-server:
+    image: lscr.io/linuxserver/code-server:latest
+    container_name: code-server
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Argentina/Buenos_Aires
+      - PASSWORD=${CODE_SERVER_PASSWORD:-Itel2026Redes}
+      - SUDO_PASSWORD=${CODE_SERVER_PASSWORD:-Itel2026Redes}
+    volumes:
+      - code_config:/config
+    ports:
+      - "8443:8443"
+    restart: unless-stopped
+
+  grocy:
+    image: lscr.io/linuxserver/grocy:latest
+    container_name: grocy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Argentina/Buenos_Aires
+    volumes:
+      - grocy_config:/config
+    ports:
+      - "9283:80"
+    restart: unless-stopped
+
+  nextcloud:
+    image: lscr.io/linuxserver/nextcloud:latest
+    container_name: nextcloud
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Argentina/Buenos_Aires
+    volumes:
+      - nextcloud_config:/config
+      - nextcloud_data:/data
+    ports:
+      - "4443:443"
+    restart: unless-stopped
+
+  duckdns:
+    image: lscr.io/linuxserver/duckdns:latest
+    container_name: duckdns
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Argentina/Buenos_Aires
+      - SUBDOMAINS=leandroitel
+      - TOKEN=${DUCKDNS_TOKEN:-}
+      - LOG_FILE=false
+    volumes:
+      - duckdns_config:/config
+    restart: unless-stopped
+
+  # ---------- Parte C ----------
+  homarr:
+    image: ghcr.io/homarr-labs/homarr:latest
+    container_name: homarr
+    environment:
+      - SECRET_ENCRYPTION_KEY=${SECRET_ENCRYPTION_KEY:-81645d41b2be417f670cd81d5a99332fe12bb4b5c7f818236d335adb5cb01002}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - homarr_appdata:/appdata
+    ports:
+      - "7575:7575"
+    restart: unless-stopped
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    environment:
+      ND_LOGLEVEL: info
+    volumes:
+      - navidrome_data:/data
+      - navidrome_music:/music:ro
+    ports:
+      - "4533:4533"
+    restart: unless-stopped
+
+  # ---------- immich (sin machine-learning). Se activa con: --profile immich ----------
+  immich-server:
+    profiles: ["immich"]
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v3}
+    container_name: immich_server
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+      - DB_HOSTNAME=database
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=ImmichItel2026
+      - DB_DATABASE_NAME=immich
+      - REDIS_HOSTNAME=redis
+      - IMMICH_MACHINE_LEARNING_ENABLED=false
+    volumes:
+      - immich_upload:/data
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "2283:2283"
+    depends_on:
+      - redis
+      - database
+    restart: always
+
+  redis:
+    profiles: ["immich"]
+    image: docker.io/valkey/valkey:9
+    container_name: immich_redis
+    restart: always
+
+  database:
+    profiles: ["immich"]
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    container_name: immich_postgres
+    environment:
+      POSTGRES_PASSWORD: ImmichItel2026
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - immich_pgdata:/var/lib/postgresql/data
+    shm_size: 128mb
+    restart: always
+
+volumes:
+  code_config:
+  grocy_config:
+  nextcloud_config:
+  nextcloud_data:
+  duckdns_config:
+  homarr_appdata:
+  navidrome_data:
+  navidrome_music:
+  immich_upload:
+  immich_pgdata:
